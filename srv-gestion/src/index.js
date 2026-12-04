@@ -1,0 +1,1 @@
+require('dotenv').config();const app=require('./app');const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log(`Gestión activa en ${port}`));process.on('unhandledRejection',e=>console.error(e));process.on('uncaughtException',e=>console.error(e));
