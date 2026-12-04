@@ -7,3 +7,8 @@ exports.verify=async id=>one('UPDATE authentication.cuentas SET verificada=true 
 exports.code=async(cuenta_id,codigo_hash,vence_en)=>{await db().unsafe('UPDATE authentication.codigos_verificacion SET usado=true WHERE cuenta_id=$1 AND usado=false',[cuenta_id]);return one('INSERT INTO authentication.codigos_verificacion(cuenta_id,codigo_hash,tipo,vence_en) VALUES($1,$2,$3,$4) RETURNING id',cuenta_id,codigo_hash,'codigo',vence_en);};
 exports.findCode=async(codigo_hash)=>one('SELECT * FROM authentication.codigos_verificacion WHERE codigo_hash=$1 AND usado=false AND vence_en>now()',codigo_hash);
 exports.useCode=async id=>one('UPDATE authentication.codigos_verificacion SET usado=true WHERE id=$1 RETURNING cuenta_id',id);
+exports.saveState=(state,expires)=>db().unsafe('INSERT INTO authentication.oauth_states(state,vence_en) VALUES($1,$2)',[state,expires]);
+exports.consumeState=async state=>one('UPDATE authentication.oauth_states SET usado=true WHERE state=$1 AND usado=false AND vence_en>now() RETURNING state',state);
+exports.identity=async(proveedor,id_externo,cuenta_id)=>one('INSERT INTO authentication.identidades_oauth(proveedor,id_externo,cuenta_id) VALUES($1,$2,$3) ON CONFLICT (proveedor,id_externo) DO UPDATE SET cuenta_id=EXCLUDED.cuenta_id RETURNING cuenta_id',proveedor,id_externo,cuenta_id);
+exports.saveOAuthCode=async(hash,cuenta_id,expires)=>one('INSERT INTO authentication.oauth_codigos(codigo_hash,cuenta_id,vence_en) VALUES($1,$2,$3) RETURNING codigo_hash',hash,cuenta_id,expires);
+exports.consumeOAuthCode=async hash=>one('UPDATE authentication.oauth_codigos SET usado=true WHERE codigo_hash=$1 AND usado=false AND vence_en>now() RETURNING cuenta_id',hash);
