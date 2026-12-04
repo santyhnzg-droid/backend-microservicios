@@ -1,0 +1,1 @@
+const jwt=require('jsonwebtoken');module.exports=(q,s,n)=>{const h=q.headers.authorization||'';if(!h.startsWith('Bearer '))return s.status(401).json({error:'Token requerido',detalles:[]});try{q.usuario=jwt.verify(h.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});n();}catch(e){s.status(401).json({error:'Token inválido o vencido',detalles:[]})}};
