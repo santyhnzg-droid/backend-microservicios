@@ -1,4 +1,4 @@
-const db=require('../config/db');const q=(sql,...p)=>db()(sql,...p);
+const db=require('../config/db');const q=(sql,...p)=>db().unsafe(sql,p);
 exports.listUsers=()=>q('SELECT id,nombres,apellidos,fecha_nacimiento,ciudad FROM personal_management.usuario WHERE estado=1 ORDER BY id');
 exports.getUser=id=>q('SELECT id,nombres,apellidos,fecha_nacimiento,ciudad FROM personal_management.usuario WHERE id=$1 AND estado=1',id);
 exports.detail=()=>q('SELECT u.id,u.nombres,u.apellidos,u.fecha_nacimiento,u.ciudad,COALESCE((SELECT json_agg(t) FROM personal_management.telefono t WHERE t.usuario_id=u.id),\'[]\') telefonos,COALESCE((SELECT json_agg(json_build_object(\'red\',r.nombre,\'url_perfil\',p.url_perfil)) FROM personal_management.perfil_social p JOIN personal_management.red_social r ON r.id=p.red_social_id WHERE p.usuario_id=u.id),\'[]\') perfiles FROM personal_management.usuario u WHERE u.estado=1 ORDER BY u.id');
