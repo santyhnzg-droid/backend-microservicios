@@ -1,1 +1,27 @@
-{"info":{"name":"Evaluación Backend","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"variable":[{"key":"auth_url","value":"http://localhost:3001"},{"key":"gestion_url","value":"http://localhost:3000"},{"key":"reportes_url","value":"http://localhost:3002"},{"key":"token","value":""}],"item":[{"name":"Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{auth_url}}/api/auth/login","body":{"mode":"raw","raw":"{\"correo\":\"usuario@example.com\",\"password\":\"Clave123\"}"}}},{"name":"Personas","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{gestion_url}}/api/usuarios"}},{"name":"Reporte PDF","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{reportes_url}}/api/reportes/personas"}}]}
+{
+  "info": {
+    "name": "Evaluación Backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key":"auth_url","value":"https://backend-autenticacion-xynt.onrender.com"},
+    {"key":"gestion_url","value":"https://backend-gestion-wk9g.onrender.com"},
+    {"key":"reportes_url","value":"https://backend-reportes-q4u5.onrender.com"},
+    {"key":"token","value":""}
+  ],
+  "item": [
+    {
+      "name":"Login",
+      "event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.collectionVariables.set('token', pm.response.json().token);"]}}],
+      "request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"correo\":\"usuario@example.com\",\"password\":\"TU_PASSWORD\"}"},"url":"{{auth_url}}/api/auth/login"}
+    },
+    {
+      "name":"Personas",
+      "request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{gestion_url}}/api/usuarios"}
+    },
+    {
+      "name":"Reporte PDF",
+      "request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{reportes_url}}/api/reportes/personas"}
+    }
+  ]
+}
