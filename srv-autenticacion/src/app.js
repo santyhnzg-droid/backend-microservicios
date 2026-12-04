@@ -1,0 +1,10 @@
+const express = require('express'); const cors = require('cors');
+const routes = require('./routes/auth');
+const app = express();
+app.use(cors({origin: process.env.CORS_ORIGIN || '*'}));
+app.use(express.json());
+app.get('/', (req,res)=>res.json({mensaje:'Servicio autenticación activo'}));
+app.use('/api/auth', routes);
+app.use((req,res)=>res.status(404).json({error:'Ruta no encontrada',detalles:[]}));
+app.use((err,req,res,next)=>{ console.error(err); res.status(err.status || 500).json({error:err.publicMessage || 'Error interno',detalles:err.detalles || []}); });
+module.exports=app;
