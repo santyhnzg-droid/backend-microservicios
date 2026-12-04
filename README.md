@@ -1,35 +1,45 @@
-# Evaluación Backend REST
+# Backend de microservicios
 
-Implementación de tres microservicios Node.js 20+, independientes y listos para desplegar en Render. La base de datos usa PostgreSQL/Supabase en los esquemas `authentication` y `personal_management`; reportes consulta gestión por HTTPS y no usa base de datos.
+Proyecto Node.js 20+ con tres servicios independientes desplegados en Render y PostgreSQL en Supabase. Reportes consulta gestión por HTTPS y genera PDF con pdfkit.
 
-```mermaid
-flowchart LR
- C[React Native/Postman] --> A[Autenticación :3001]
- C --> G[Gestión :3000]
- C --> R[Reportes :3002]
- A --> DB[(Supabase authentication)]
- G --> DB2[(Supabase personal_management)]
- R -->|Bearer HTTPS| G
-```
+## Servicios desplegados
+
+| Servicio | Rama | URL |
+|---|---|---|
+| Autenticación | srv-autenticacion | https://backend-autenticacion-xynt.onrender.com |
+| Gestión | srv-gestion | https://backend-gestion-wk9g.onrender.com |
+| Reportes | srv-reportes | https://backend-reportes-q4u5.onrender.com |
 
 ## Ejecución local
 
-En cada carpeta de servicio: `npm install`, copia `.env.example` a `.env`, completa sus variables y ejecuta `npm start`. Los scripts SQL están en `parametrization/`. No se usa Supabase Auth.
+En cada rama copia .env.example a .env, completa las variables y ejecuta npm install y npm start. Nunca publiques .env.
 
-## Servicios y endpoints
+## Endpoints
 
-| Servicio | Rama prevista | URL local | Endpoints |
-|---|---|---:|---|
-| Autenticación | `srv-autenticacion` | 3001 | `POST /api/auth/registro`, `POST /api/auth/verificar`, `POST /api/auth/login`, `POST /api/auth/reenviar`, `GET /api/auth/perfil`, Google/Facebook |
-| Gestión | `srv-gestion` | 3000 | CRUD `/api/usuarios`, `/api/telefonos`, `/api/redes-sociales`, `/api/perfiles-sociales` |
-| Reportes | `srv-reportes` | 3002 | `GET /api/reportes/personas` |
+- Autenticación: POST /api/auth/registro, POST /api/auth/verificar, POST /api/auth/login, GET /api/auth/google, GET /api/auth/facebook y POST /api/auth/oauth/token.
+- Gestión: CRUD protegido de /api/usuarios, /api/telefonos, /api/redes-sociales y /api/perfiles-sociales; GET /api/usuarios/detalle.
+- Reportes: GET /api/reportes/personas, protegido y responde application/pdf.
 
-Todas las rutas `/api` usan `Authorization: Bearer <JWT>`. Los errores tienen `{ error, detalles }`. Las URLs públicas deben configurarse en Render y en `postman/collection.json`; no se inventan aquí.
+Todas las rutas /api usan Authorization: Bearer JWT y errores { error, detalles }.
+
+## Base de datos
+
+Ejecutar parametrization/personal_management.sql y parametrization/authentication.sql en Supabase. No se utiliza el esquema public ni Supabase Auth.
 
 ## Patrones
 
-Strategy y Adapter están preparados para OAuth en autenticación; Observer notifica el registro; Repository y Chain of Responsibility están en gestión; Facade y Decorator están en reportes. `pdfkit` genera el PDF directamente en memoria.
+Strategy y Adapter en autenticación; Observer para el flujo de registro; Repository y Chain of Responsibility en gestión; Facade y Decorator en reportes; Singleton para conexiones.
 
-## Variables y despliegue
+## EmailJS y OAuth
 
-Revisar el `.env.example` de cada servicio. En Render usar `npm install` y `npm start`, configurar `PORT`, SSL de PostgreSQL y los secretos en el panel. Registrar `/api/auth/google/callback` y `/api/auth/facebook/callback` en los proveedores.
+EmailJS usa EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY y EMAILJS_PRIVATE_KEY en Render. Las URL de retorno son:
+
+- Google: https://backend-autenticacion-xynt.onrender.com/api/auth/google/callback
+- Facebook: https://backend-autenticacion-xynt.onrender.com/api/auth/facebook/callback
+
+## Entregables
+
+- SQL: parametrization/
+- Postman: postman/collection.json
+- PDF generado desde Render: docs/reporte_ejemplo.pdf
+- Evidencias: docs/evidencias/
