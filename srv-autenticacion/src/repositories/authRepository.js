@@ -9,6 +9,7 @@ exports.findCode=async(codigo_hash)=>one('SELECT * FROM authentication.codigos_v
 exports.useCode=async id=>one('UPDATE authentication.codigos_verificacion SET usado=true WHERE id=$1 RETURNING cuenta_id',id);
 exports.saveState=(state,expires)=>db().unsafe('INSERT INTO authentication.oauth_states(state,vence_en) VALUES($1,$2)',[state,expires]);
 exports.consumeState=async state=>one('UPDATE authentication.oauth_states SET usado=true WHERE state=$1 AND usado=false AND vence_en>now() RETURNING state',state);
+exports.stateStatus=async state=>one('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE oauth_states.state=$1)::int AS coincide, COUNT(*) FILTER (WHERE usado=false AND vence_en>now())::int AS vigentes FROM authentication.oauth_states',state);
 exports.identity=async(proveedor,id_externo,cuenta_id)=>one('INSERT INTO authentication.identidades_oauth(proveedor,id_externo,cuenta_id) VALUES($1,$2,$3) ON CONFLICT (proveedor,id_externo) DO UPDATE SET cuenta_id=EXCLUDED.cuenta_id RETURNING cuenta_id',proveedor,id_externo,cuenta_id);
 exports.saveOAuthCode=async(hash,cuenta_id,expires)=>one('INSERT INTO authentication.oauth_codigos(codigo_hash,cuenta_id,vence_en) VALUES($1,$2,$3) RETURNING codigo_hash',hash,cuenta_id,expires);
 exports.consumeOAuthCode=async hash=>one('UPDATE authentication.oauth_codigos SET usado=true WHERE codigo_hash=$1 AND usado=false AND vence_en>now() RETURNING cuenta_id',hash);
