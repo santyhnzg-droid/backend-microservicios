@@ -3,6 +3,7 @@ const controller = require('../controllers/authController');
 router.post('/registro', controller.registro);
 router.post('/verificar', controller.verificar);
 router.post('/verificar/reenviar', controller.reenviarVerificacion);
+router.post('/reenviar-verificacion', controller.reenviarVerificacion);
 router.post('/login', controller.login);
 router.get('/perfil', controller.perfil);
 for (const provider of ['google', 'facebook']) {

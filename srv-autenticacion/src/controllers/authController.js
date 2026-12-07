@@ -4,7 +4,7 @@ const service = require('../services/authService');
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 exports.registro = asyncRoute(async (req, res) => res.status(201).json(await service.register(req.body)));
-exports.verificar = asyncRoute(async (req, res) => res.json(await service.verify(req.body.codigo)));
+exports.verificar = asyncRoute(async (req, res) => res.json(await service.verify(req.body)));
 exports.reenviarVerificacion = asyncRoute(async (req, res) => res.json(await service.resendVerification(req.body.correo)));
 exports.login = asyncRoute(async (req, res) => res.json(await service.login(req.body)));
 
