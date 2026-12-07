@@ -1,1 +1,4 @@
-const r=require('express').Router(),client=require('../services/gestionClient'),Generator=require('../services/GeneradorReporte');r.get('/reportes/personas',async(q,s,n)=>{try{const people=await client.getPeople(q.headers.authorization);const pdf=await new Generator().generarReporte(people,q.usuario.correo);s.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="reporte_personas_${new Date().toISOString().slice(0,10)}.pdf"`}).send(pdf);}catch(e){n(e)}});module.exports=r;
+const router = require('express').Router();
+const controller = require('../controllers/reportController');
+router.get('/reportes/personas', controller.people);
+module.exports = router;
