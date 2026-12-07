@@ -277,7 +277,7 @@ Escribe el script SQL de PostgreSQL para el esquema authentication con al menos:
   (proveedor, id_externo).
 - codigos_verificacion: cuenta_id, codigo_hash (nunca el código en claro), tipo (codigo o enlace),
   vence_en, usado (boolean), intentos (entero). Debe permitir anular el anterior al reenviar.
-- oauth_states: state, creado_en, vence_en, usado (el state se guarda en la base de datos).
+- oauth_states: state, creado_en, vence_en, usado, cuenta_id, proveedor_code_hash y repeticiones (el state se guarda en la base de datos y permite detectar reintentos controlados).
 - oauth_codigos: codigo_hash, cuenta_id, vence_en (máximo 5 minutos), usado.
 Nada en el esquema public. Sin datos reales.
 ```
