@@ -12,7 +12,7 @@ router.put('/usuarios/:id', asyncRoute(controller.updateUser));
 router.delete('/usuarios/:id', asyncRoute(controller.deleteUser));
 router.get('/telefonos/usuario/:usuarioId', asyncRoute(phone.getByUser));
 router.get('/perfiles-sociales/usuario/:usuarioId', asyncRoute(profile.getByUser));
-router.put('/perfiles-sociales/:redSocialId/:usuarioId', asyncRoute(profile.profileByKey));
+router.put('/perfiles-sociales/:redSocialId/:usuarioId', asyncRoute(profile.updateProfile));
 router.delete('/perfiles-sociales/:redSocialId/:usuarioId', asyncRoute(profile.deleteProfile));
 for (const [path, service] of [['telefonos', phone], ['redes-sociales', network], ['perfiles-sociales', profile]]) { router.get('/' + path, asyncRoute(service.list)); router.post('/' + path, asyncRoute(service.create)); router.put('/' + path + '/:id', asyncRoute(service.update)); router.delete('/' + path + '/:id', asyncRoute(service.remove)); }
 module.exports = router;
