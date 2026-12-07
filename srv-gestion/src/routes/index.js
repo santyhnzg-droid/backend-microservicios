@@ -1,18 +1,17 @@
-const r=require('express').Router(),repo=require('../repositories/gestionRepository');
-const ar=fn=>(q,s,n)=>Promise.resolve(fn(q,s,n)).catch(n);
-const age=d=>{const x=new Date(d),t=new Date();let a=t.getFullYear()-x.getFullYear();if(t<new Date(t.getFullYear(),x.getMonth(),x.getDate()))a--;return a};
-const users=r.route('/usuarios');
-users.get(ar(async(q,s)=>s.json((await repo.listUsers()).map(x=>({...x,edad:age(x.fecha_nacimiento)})))))
-  .post(ar(async(q,s)=>{const x=await repo.create(q.body);s.status(201).json({...x,edad:age(x.fecha_nacimiento)})}));
-r.get('/usuarios/detalle',ar(async(q,s)=>s.json((await repo.detail()).map(x=>({...x,edad:age(x.fecha_nacimiento)})))));
-r.get('/usuarios/:id',ar(async(q,s)=>{const x=(await repo.getUser(Number(q.params.id)))[0];if(!x)return s.status(404).json({error:'Persona no encontrada',detalles:[]});s.json({...x,edad:age(x.fecha_nacimiento)})}));
-r.put('/usuarios/:id',ar(async(q,s)=>s.json(await repo.update(Number(q.params.id),q.body))));
-r.delete('/usuarios/:id',ar(async(q,s)=>s.json(await repo.remove(Number(q.params.id)))));
-const phoneRepo=repo.generic('telefono',['usuario_id','tipo','numero','activo']);
-r.get('/telefonos/usuario/:usuarioId',ar(async(q,s)=>s.json(await repo.byUser('telefono',Number(q.params.usuarioId)))));
-const profileRepo=repo.generic('perfil_social',['red_social_id','usuario_id','url_perfil']);
-r.get('/perfiles-sociales/usuario/:usuarioId',ar(async(q,s)=>s.json(await repo.byUser('perfil_social',Number(q.params.usuarioId)))));
-r.put('/perfiles-sociales/:redSocialId/:usuarioId',ar(async(q,s)=>s.json((await repo.profileKey(Number(q.params.redSocialId),Number(q.params.usuarioId)))[0]||{})));
-r.delete('/perfiles-sociales/:redSocialId/:usuarioId',ar(async(q,s)=>{await repo.deleteProfile(Number(q.params.redSocialId),Number(q.params.usuarioId));s.status(204).end()}));
-for(const [path,table,fields] of [['telefonos','telefono',['usuario_id','tipo','numero','activo']],['redes-sociales','red_social',['nombre','url_base']],['perfiles-sociales','perfil_social',['red_social_id','usuario_id','url_perfil']]]){const x=repo.generic(table,fields);r.get('/'+path,ar(async(q,s)=>s.json(await x.list())));r.post('/'+path,ar(async(q,s)=>s.status(201).json((await x.create(q.body))[0])));r.put('/'+path+'/:id',ar(async(q,s)=>s.json((await x.update(Number(q.params.id),q.body))[0])));r.delete('/'+path+'/:id',ar(async(q,s)=>{await x.remove(Number(q.params.id));s.status(204).end()}));}
-module.exports=r;
+const router = require('express').Router();
+const controller = require('../controllers/gestionController');
+const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const phone = controller.generic('telefono', ['usuario_id', 'tipo', 'numero', 'activo'], { required: ['usuario_id', 'tipo', 'numero'] });
+const network = controller.generic('red_social', ['nombre', 'url_base'], { required: ['nombre', 'url_base'], url: 'url_base' });
+const profile = controller.generic('perfil_social', ['red_social_id', 'usuario_id', 'url_perfil'], { required: ['red_social_id', 'usuario_id', 'url_perfil'] , url: 'url_perfil' });
+router.route('/usuarios').get(asyncRoute(controller.listUsers)).post(asyncRoute(controller.createUser));
+router.get('/usuarios/detalle', asyncRoute(controller.detailUsers));
+router.get('/usuarios/:id', asyncRoute(controller.getUser));
+router.put('/usuarios/:id', asyncRoute(controller.updateUser));
+router.delete('/usuarios/:id', asyncRoute(controller.deleteUser));
+router.get('/telefonos/usuario/:usuarioId', asyncRoute(phone.getByUser));
+router.get('/perfiles-sociales/usuario/:usuarioId', asyncRoute(profile.getByUser));
+router.put('/perfiles-sociales/:redSocialId/:usuarioId', asyncRoute(profile.profileByKey));
+router.delete('/perfiles-sociales/:redSocialId/:usuarioId', asyncRoute(profile.deleteProfile));
+for (const [path, service] of [['telefonos', phone], ['redes-sociales', network], ['perfiles-sociales', profile]]) { router.get('/' + path, asyncRoute(service.list)); router.post('/' + path, asyncRoute(service.create)); router.put('/' + path + '/:id', asyncRoute(service.update)); router.delete('/' + path + '/:id', asyncRoute(service.remove)); }
+module.exports = router;
