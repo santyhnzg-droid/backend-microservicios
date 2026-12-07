@@ -14,6 +14,10 @@ async function request(url, options = {}) {
 
 const authHeaders = token => ({ Authorization: `Bearer ${token}` });
 exports.login = data => request(`${config.auth}/api/auth/login`, { method: 'POST', body: JSON.stringify(data) });
+exports.register = data => request(`${config.auth}/api/auth/registro`, { method: 'POST', body: JSON.stringify(data) });
+exports.verify = data => request(`${config.auth}/api/auth/verificar`, { method: 'POST', body: JSON.stringify(data) });
+exports.resendVerification = correo => request(`${config.auth}/api/auth/reenviar-verificacion`, { method: 'POST', body: JSON.stringify({ correo }) });
+exports.oauthUrl = provider => `${config.auth}/api/auth/${provider}`;
 exports.profile = token => request(`${config.auth}/api/auth/perfil`, { headers: authHeaders(token) });
 exports.people = token => request(`${config.gestion}/api/usuarios`, { headers: authHeaders(token) });
 exports.networks = token => request(`${config.gestion}/api/redes-sociales`, { headers: authHeaders(token) });
