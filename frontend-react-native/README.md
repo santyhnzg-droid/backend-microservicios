@@ -17,6 +17,6 @@ npm install
 npx expo start
 ```
 
-Para Android o iOS se puede usar el QR de Expo Go o los comandos `npm run android` y `npm run ios`. Expo recomienda iniciar proyectos nuevos con `create-expo-app` y ejecutar el servidor con `npx expo start`.
+Para Android, iOS o navegador se puede usar el QR de Expo Go o los comandos `npm run android`, `npm run ios` y `npm run web`. Expo recomienda iniciar proyectos nuevos con `create-expo-app` y ejecutar el servidor con `npx expo start`.
 
 Las URLs se pueden cambiar mediante `.env` usando `.env.example` como base. El campo `ID de persona` es el identificador del registro en gestión; actualmente el backend no tiene una relación automática entre la cuenta de autenticación y la persona de gestión.

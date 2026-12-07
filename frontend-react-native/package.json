@@ -6,13 +6,17 @@
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
-    "ios": "expo start --ios"
+    "ios": "expo start --ios",
+    "web": "expo start --web"
   },
   "dependencies": {
     "expo": "^54.0.0",
     "expo-file-system": "^19.0.0",
     "expo-sharing": "^13.0.0",
+    "@expo/metro-runtime": "^5.0.0",
     "react": "19.1.0",
-    "react-native": "0.81.5"
+    "react-native": "0.81.5",
+    "react-dom": "19.1.0",
+    "react-native-web": "^0.20.0"
   }
 }

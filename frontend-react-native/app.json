@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "platforms": ["android", "ios"],
+    "platforms": ["android", "ios", "web"],
     "assetBundlePatterns": ["**/*"]
   }
 }
