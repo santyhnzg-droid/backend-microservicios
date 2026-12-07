@@ -1,7 +1,9 @@
 const express = require('express'); const cors = require('cors');
 const routes = require('./routes/auth');
 const app = express();
-app.use(cors({origin: process.env.CORS_ORIGIN || '*'}));
+const configuredOrigins = new Set([...(process.env.CORS_ORIGINS || '').split(','), process.env.CORS_ORIGIN].map(value => String(value || '').trim()).filter(Boolean));
+const localFrontendOrigins = ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || configuredOrigins.has('*') || configuredOrigins.has(origin) || localFrontendOrigins.includes(origin)) }));
 app.use(express.json());
 app.get('/', (req,res)=>res.json({mensaje:'Servicio autenticación activo'}));
 app.use('/api/auth', routes);
