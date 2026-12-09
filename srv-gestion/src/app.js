@@ -1,1 +1,11 @@
-const express=require('express'),cors=require('cors'),auth=require('./middleware/verificarToken'),routes=require('./routes');const app=express();app.use(cors({origin:process.env.CORS_ORIGIN||'*'}));app.use(express.json());app.get('/',(q,s)=>s.json({mensaje:'Servicio gestión activo'}));app.use('/api',auth,routes);app.use((q,s)=>s.status(404).json({error:'Ruta no encontrada',detalles:[]}));app.use((e,q,s,n)=>{console.error(e);const status=e.status||(e.code==='23505'?409:500);s.status(status).json({error:e.publicMessage||(status===409?'El registro ya existe':'Error interno'),detalles:e.detalles||[]})});module.exports=app;
+const express = require('express'); const cors = require('cors'); const auth = require('./middleware/verificarToken'); const routes = require('./routes');
+const app = express();
+const configuredOrigins = new Set([...(process.env.CORS_ORIGINS || '').split(','), process.env.CORS_ORIGIN].map(value => String(value || '').trim()).filter(Boolean));
+const localFrontendOrigins = ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || configuredOrigins.has('*') || configuredOrigins.has(origin) || localFrontendOrigins.includes(origin)) }));
+app.use(express.json({ strict: true }));
+app.get('/', (req, res) => res.json({ mensaje: 'Servicio gestión activo' }));
+app.use('/api', auth, routes);
+app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada', detalles: [] }));
+app.use((err, req, res, next) => { console.error(err); const status = err.type === 'entity.parse.failed' ? 400 : (err.status || (err.code === '23505' ? 409 : 500)); const message = err.type === 'entity.parse.failed' ? 'JSON inválido' : (err.publicMessage || (status === 409 ? 'El registro ya existe' : 'Error interno')); res.status(status).json({ error: message, detalles: err.detalles || [] }); });
+module.exports = app;
