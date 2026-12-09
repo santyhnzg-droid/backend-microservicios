@@ -1,1 +1,1 @@
-module.exports=(err,req,res,next)=>{ console.error(err); res.status(err.status||500).json({error:err.publicMessage||'Error interno',detalles:err.detalles||[]}); };
+module.exports=(err,req,res,next)=>{ console.error(err); const status=err.status||500; res.status(status).json({error:err.publicMessage||(status<500?err.message:'Error interno'),detalles:err.detalles||[]}); };

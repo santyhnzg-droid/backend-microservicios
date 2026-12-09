@@ -1,12 +1,11 @@
 const express = require('express'); const cors = require('cors');
 const routes = require('./routes/auth');
 const app = express();
-const configuredOrigins = new Set([...(process.env.CORS_ORIGINS || '').split(','), process.env.CORS_ORIGIN].map(value => String(value || '').trim()).filter(Boolean));
-const localFrontendOrigins = ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
-app.use(cors({ origin: (origin, callback) => callback(null, !origin || configuredOrigins.has('*') || configuredOrigins.has(origin) || localFrontendOrigins.includes(origin)) }));
+const { isAllowedOrigin } = require('./config/origins');
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || isAllowedOrigin(origin)) }));
 app.use(express.json({ strict: true }));
 app.get('/', (req, res) => res.json({ mensaje: 'Servicio autenticación activo' }));
 app.use('/api/auth', routes);
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada', detalles: [] }));
-app.use((err, req, res, next) => { console.error(err); const status = err.type === 'entity.parse.failed' ? 400 : (err.status || 500); const message = err.type === 'entity.parse.failed' ? 'JSON inválido' : (err.publicMessage || 'Error interno'); res.status(status).json({ error: message, detalles: err.detalles || [] }); });
+app.use((err, req, res, next) => { console.error(err); const status = err.type === 'entity.parse.failed' ? 400 : (err.status || 500); const message = err.type === 'entity.parse.failed' ? 'JSON inválido' : (err.publicMessage || (status < 500 ? err.message : 'Error interno')); res.status(status).json({ error: message, detalles: err.detalles || [] }); });
 module.exports = app;

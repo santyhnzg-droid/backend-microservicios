@@ -19,12 +19,25 @@ exports.perfil = asyncRoute(async (req, res) => {
   }
 });
 
-exports.iniciarOAuth = provider => asyncRoute(async (req, res) => res.redirect(await service.oauthStart(provider)));
-exports.callbackOAuth = provider => asyncRoute(async (req, res) => {
+const withQuery = (base, params) => `${base}${base.includes('?') ? '&' : '?'}${new URLSearchParams(params)}`;
+
+exports.iniciarOAuth = provider => asyncRoute(async (req, res) => res.redirect(await service.oauthStart(provider, req.query.redirect)));
+exports.callbackOAuth = provider => async (req, res, next) => {
+  const appRedirect = service.redirectFromState(req.query.state);
+  const fail = (error, status = 400) => {
+    if (!appRedirect) return res.status(status).json({ error, detalles: [] });
+    return res.redirect(withQuery(appRedirect, { error }));
+  };
   if (req.query.error || req.query.error_code || !req.query.code) {
-    return res.status(400).json({ error: req.query.error_message || 'El proveedor canceló o rechazó el ingreso', detalles: [] });
+    return fail(req.query.error_message || 'El proveedor canceló o rechazó el ingreso');
   }
-  const code = await service.oauthCallback(provider, req.query);
-  return res.redirect(`${process.env.APP_REDIRECT_URL || '/api/auth/oauth/resultado'}?codigo=${encodeURIComponent(code)}`);
-});
+  try {
+    const code = await service.oauthCallback(provider, req.query);
+    return res.redirect(withQuery(appRedirect || process.env.APP_REDIRECT_URL || '/api/auth/oauth/resultado', { codigo: code }));
+  } catch (error) {
+    if (!appRedirect) return next(error);
+    console.error(error);
+    return fail(error.publicMessage || (error.status && error.status < 500 ? error.message : 'No fue posible completar el ingreso'));
+  }
+};
 exports.tokenOAuth = asyncRoute(async (req, res) => res.json(await service.exchangeOAuthCode(req.body.codigo)));

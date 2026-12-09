@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const repo = require('../repositories/authRepository');
+const { allowedRedirect } = require('../config/origins');
 const Cuenta = require('../models/Cuenta');
 
 const validationError = message => Object.assign(new Error(message), { status: 400, publicMessage: message, detalles: [message] });
@@ -12,8 +13,8 @@ async function sendVerificationEmail({ to_email, to_name, verification_code }) {
   if (required.some(name => !process.env[name])) throw Object.assign(new Error('Falta la configuracion de EmailJS'), { status: 503, publicMessage: 'El servicio de correo no esta configurado' });
   try {
     const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ service_id: process.env.EMAILJS_SERVICE_ID, template_id: process.env.EMAILJS_TEMPLATE_ID, user_id: process.env.EMAILJS_PUBLIC_KEY, accessToken: process.env.EMAILJS_PRIVATE_KEY, template_params: { to_email, to_name, verification_code } }) });
-    if (!response.ok) { console.error('EmailJS rechazo el envio', response.status); throw new Error('EmailJS rechazo el envio'); }
-  } catch (error) { console.error('EmailJS no disponible', error); throw Object.assign(new Error('No fue posible enviar el correo'), { status: 503, publicMessage: 'El servicio de correo no esta disponible' }); }
+    if (!response.ok) { const reason = await response.text().catch(() => ''); console.error('EmailJS rechazo el envio', response.status, reason); throw new Error(`EmailJS ${response.status}: ${reason}`); }
+  } catch (error) { console.error('EmailJS no disponible', error.message); throw Object.assign(new Error('No fue posible enviar el correo'), { status: 503, publicMessage: 'El servicio de correo no esta disponible' }); }
 }
 
 function sign(account) { return jwt.sign({ sub: account.id, correo: account.correo }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '2h' }); }
@@ -25,7 +26,32 @@ exports.login = async ({ correo, password } = {}) => { const normalized = String
 exports.profile = id => repo.findById(id);
 
 const providerConfig = { google: { authorize: 'https://accounts.google.com/o/oauth2/v2/auth', scope: 'openid email profile' }, facebook: { authorize: 'https://www.facebook.com/v19.0/dialog/oauth', scope: 'email,public_profile' } };
-exports.oauthStart = async provider => { const cfg = providerConfig[provider]; const state = crypto.randomBytes(24).toString('hex'); console.log('OAuth iniciado', provider); await Promise.race([repo.saveState(state), new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('Timeout al guardar OAuth state'), { status: 503, publicMessage: 'Base de datos temporalmente no disponible' })), 10000))]); const base = process.env.PUBLIC_BASE_URL || 'http://localhost:3001'; const callback = `${base}/api/auth/${provider}/callback`; const clientId = provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.FACEBOOK_APP_ID; const url = new URL(cfg.authorize); url.searchParams.set('client_id', clientId); url.searchParams.set('redirect_uri', callback); url.searchParams.set('response_type', 'code'); url.searchParams.set('scope', cfg.scope); url.searchParams.set('state', state); if (provider === 'facebook') { url.searchParams.set('auth_type', 'reauthorize'); url.searchParams.set('display', 'page'); } return url.toString(); };
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const sha256 = value => crypto.createHash('sha256').update(String(value)).digest('hex');
+
+// El state lleva la direccion de retorno de la app (validada) para volver al mismo cliente que inicio el ingreso.
+exports.redirectFromState = state => {
+  const encoded = String(state || '').split('.')[1];
+  if (!encoded) return null;
+  try { return allowedRedirect(Buffer.from(encoded, 'base64url').toString('utf8')); } catch { return null; }
+};
+
+exports.oauthStart = async (provider, redirect) => {
+  const cfg = providerConfig[provider];
+  let state = crypto.randomBytes(24).toString('hex');
+  if (redirect) {
+    const safe = allowedRedirect(redirect);
+    if (!safe) throw Object.assign(new Error('redirect no permitido'), { status: 400, publicMessage: 'La direccion de retorno de la app no esta permitida. Agrega el origen a CORS_ORIGINS.' });
+    state += '.' + Buffer.from(safe, 'utf8').toString('base64url');
+  }
+  console.log('OAuth iniciado', provider, redirect ? 'con retorno a la app' : 'sin retorno');
+  await Promise.race([repo.saveState(state), new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('Timeout al guardar OAuth state'), { status: 503, publicMessage: 'Base de datos temporalmente no disponible' })), 10000))]);
+  const base = process.env.PUBLIC_BASE_URL || 'http://localhost:3001'; const callback = `${base}/api/auth/${provider}/callback`; const clientId = provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.FACEBOOK_APP_ID;
+  const url = new URL(cfg.authorize); url.searchParams.set('client_id', clientId); url.searchParams.set('redirect_uri', callback); url.searchParams.set('response_type', 'code'); url.searchParams.set('scope', cfg.scope); url.searchParams.set('state', state);
+  if (provider === 'google') url.searchParams.set('prompt', 'select_account');
+  if (provider === 'facebook') { url.searchParams.set('auth_type', 'reauthorize'); url.searchParams.set('display', 'page'); }
+  return url.toString();
+};
 
 async function providerProfile(provider, code, callback) {
   if (provider === 'google') {
@@ -43,13 +69,47 @@ async function providerProfile(provider, code, callback) {
   return { idExterno: data.id, correo: data.email, nombre: data.name };
 }
 
+async function issueOAuthCode(cuentaId) {
+  const raw = crypto.randomBytes(32).toString('hex');
+  await repo.saveOAuthCode(sha256(raw), cuentaId);
+  return raw;
+}
+
+// El navegador puede repetir el callback (recarga, peticion duplicada o servidor lento).
+// Si es el mismo codigo del proveedor, se espera a que la primera peticion termine y se entrega otro codigo de un solo uso.
+async function waitForBoundState(state, providerHash) {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const bound = await repo.boundState(state, providerHash);
+    if (bound) return bound.cuenta_id;
+    const pending = await repo.pendingState(state);
+    if (!pending) return null;
+    await sleep(1000);
+  }
+  return null;
+}
+
 exports.oauthCallback = async (provider, { code, state }) => {
   if (!code || !state) throw Object.assign(new Error('OAuth incompleto'), { status: 400 });
-  const providerHash = crypto.createHash('sha256').update(String(code)).digest('hex'); const consumed = await repo.consumeState(state);
-  if (!consumed) { const bound = await repo.boundState(state, providerHash); if (!bound) { console.error('OAuth state no coincide', await repo.stateStatus(state)); throw Object.assign(new Error('state invalido o vencido'), { status: 400 }); } const repeatedRaw = crypto.randomBytes(32).toString('hex'); await repo.saveOAuthCode(crypto.createHash('sha256').update(repeatedRaw).digest('hex'), bound.cuenta_id); return repeatedRaw; }
+  const providerHash = sha256(code);
+  const consumed = await repo.consumeState(state);
+  if (!consumed) {
+    const cuentaId = await waitForBoundState(state, providerHash);
+    if (!cuentaId) {
+      console.error('OAuth state no coincide', await repo.stateStatus(state));
+      throw Object.assign(new Error('state invalido o vencido'), { status: 400, publicMessage: 'El enlace de ingreso ya fue usado o vencio. Vuelve a intentar el ingreso con Google.' });
+    }
+    return issueOAuthCode(cuentaId);
+  }
   const base = process.env.PUBLIC_BASE_URL || 'http://localhost:3001'; const callback = `${base}/api/auth/${provider}/callback`; let profile;
   try { profile = await providerProfile(provider, code, callback); } catch (error) { await repo.releaseState(state); throw error; }
   if (!profile.correo) { await repo.releaseState(state); throw Object.assign(new Error('El proveedor no entrego un correo'), { status: 400 }); }
-  let account = await repo.findByEmail(profile.correo.toLowerCase()); if (!account) account = await repo.create({ correo: profile.correo.toLowerCase(), nombre: profile.nombre, password_hash: null, salt: null }); await repo.identity(provider, profile.idExterno, account.id); await repo.bindState(state, account.id, providerHash); const raw = crypto.randomBytes(32).toString('hex'); await repo.saveOAuthCode(crypto.createHash('sha256').update(raw).digest('hex'), account.id); return raw;
+  const correo = profile.correo.toLowerCase();
+  let account = await repo.findByEmail(correo);
+  if (!account) account = await repo.create({ correo, nombre: profile.nombre || correo, password_hash: null, salt: null });
+  // El proveedor ya verifico el correo: la cuenta queda verificada y, si no lo estaba, se anula su contrasena.
+  await repo.markOAuthVerified(account.id);
+  await repo.identity(provider, profile.idExterno, account.id);
+  await repo.bindState(state, account.id, providerHash);
+  return issueOAuthCode(account.id);
 };
 exports.exchangeOAuthCode = async raw => { const row = await repo.consumeOAuthCode(crypto.createHash('sha256').update(String(raw)).digest('hex')); if (!row) throw Object.assign(new Error('Codigo OAuth invalido o vencido'), { status: 401 }); const account = await repo.findById(row.cuenta_id); return { token: sign(account), cuenta: account }; };
