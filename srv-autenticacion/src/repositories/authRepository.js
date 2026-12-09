@@ -11,6 +11,7 @@ exports.useCode=async id=>one('UPDATE authentication.codigos_verificacion SET us
 exports.failCode=async id=>one('UPDATE authentication.codigos_verificacion SET intentos=intentos+1, usado=(intentos+1>=5) WHERE id=$1 AND usado=false RETURNING intentos',id);
 exports.saveState=state=>db().unsafe("INSERT INTO authentication.oauth_states(state,vence_en) VALUES($1,now()+interval '10 minutes')",[state]);
 exports.consumeState=async state=>one('UPDATE authentication.oauth_states SET usado=true WHERE state=$1 AND usado=false AND vence_en>now() RETURNING state',state);
+exports.releaseState=state=>db().unsafe('UPDATE authentication.oauth_states SET usado=false WHERE state=$1 AND cuenta_id IS NULL',[state]);
 exports.stateStatus=async state=>one('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE oauth_states.state=$1)::int AS coincide, COUNT(*) FILTER (WHERE usado=false AND vence_en>now())::int AS vigentes FROM authentication.oauth_states',state);
 exports.bindState=(state,cuenta_id,providerHash)=>db().unsafe('UPDATE authentication.oauth_states SET cuenta_id=$2,proveedor_code_hash=$3 WHERE state=$1',[state,cuenta_id,providerHash]);
 exports.boundState=(state,providerHash)=>one('UPDATE authentication.oauth_states SET repeticiones=repeticiones+1 WHERE state=$1 AND usado=true AND proveedor_code_hash=$2 AND vence_en>now() AND repeticiones=0 RETURNING cuenta_id',state,providerHash);
